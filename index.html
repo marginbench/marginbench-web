@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MarginBench — Universal Job-Costing &amp; Profit Audit Calculator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#0B1120',
+            card: '#111827',
+            leak: '#EF4444',
+            profit: '#22C55E',
+            warn: '#F59E0B',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      background-color: #0B1120;
+      color: #F8FAFC;
+      font-variant-numeric: tabular-nums;
+      overflow-x: hidden;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    @keyframes auditFlash {
+      0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.45);
+        filter: brightness(1.12);
+      }
+      50% {
+        transform: scale(1.015);
+        box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+        filter: brightness(1.18);
+      }
+      100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+        filter: brightness(1);
+      }
+    }
+    .audit-flash {
+      animation: auditFlash 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="bg-[#0B1120] text-slate-100 antialiased min-h-screen">
+  <main class="w-full max-w-[430px] mx-auto px-3.5 py-4 space-y-3.5">
+
+    <!-- Header & Currency Toggle -->
+    <header class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#22C55E] text-slate-950 font-black text-sm tracking-tighter flex items-center justify-center shrink-0 shadow-md shadow-[#22C55E]/20" aria-hidden="true">
+          MB
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-base font-black tracking-tight text-white leading-none truncate">MarginBench</span>
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse shrink-0"></span>
+          </div>
+          <h1 class="text-xs font-semibold text-slate-400 leading-tight truncate mt-0.5">Service Quote Calculator</h1>
+        </div>
+      </div>
+
+      <div class="inline-flex bg-[#111827] border border-slate-800 rounded-xl p-1 shrink-0" role="group" aria-label="Currency Selector">
+        <button type="button" data-currency="$" class="curr-btn px-2.5 py-1 text-xs font-bold rounded-lg transition-colors bg-[#22C55E] text-slate-950">$</button>
+        <button type="button" data-currency="£" class="curr-btn px-2.5 py-1 text-xs font-bold rounded-lg transition-colors text-slate-400 hover:text-white">£</button>
+        <button type="button" data-currency="€" class="curr-btn px-2.5 py-1 text-xs font-bold rounded-lg transition-colors text-slate-400 hover:text-white">€</button>
+      </div>
+    </header>
+
+    <!-- 5 One-Click Industry Presets + 1-Tap Clear -->
+    <section aria-label="Trade Presets" class="space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">1-Click Trade Demo Presets</span>
+        <span id="active-preset-label" class="text-[11px] font-medium text-[#22C55E] truncate">Painting</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" data-preset="painting" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-slate-800 border-[#22C55E]/70 text-white">Painting</button>
+        <button type="button" data-preset="landscaping" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-[#111827] border-slate-800 text-slate-300 hover:border-slate-600">Landscaping</button>
+        <button type="button" data-preset="paving" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-[#111827] border-slate-800 text-slate-300 hover:border-slate-600">Paving/Concrete</button>
+        <button type="button" data-preset="handyman" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-[#111827] border-slate-800 text-slate-300 hover:border-slate-600">Handyman</button>
+        <button type="button" data-preset="detailing" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-[#111827] border-slate-800 text-slate-300 hover:border-slate-600">Auto Detailing</button>
+        <button type="button" id="btn-clear" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-700/80 bg-[#0B1120] text-slate-300 hover:text-white hover:border-[#EF4444]/60 active:scale-95 transition-all inline-flex items-center gap-1" title="Zero all inputs">
+          <span class="text-[#EF4444] font-bold leading-none">×</span> Clear
+        </button>
+      </div>
+    </section>
+
+    <!-- Live Audit Panel -->
+    <section aria-label="Live Profit Audit" class="bg-[#111827] border border-slate-800 rounded-2xl p-3.5 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Live Audit Results</h2>
+        <span id="audit-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide tabular-nums bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">
+          Thin Margin
+        </span>
+      </div>
+
+      <!-- Primary Metrics Grid -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <!-- True All-In Job Cost -->
+        <div class="audit-card min-w-0 bg-[#0B1120] border border-slate-800/90 rounded-xl p-2.5 transition-colors">
+          <div class="text-[11px] text-slate-400 font-medium truncate">True All-In Job Cost</div>
+          <div id="out-true-cost" class="text-lg font-extrabold text-white tabular-nums mt-0.5 truncate">$3,203</div>
+          <div id="out-cost-split" class="text-[10px] text-slate-500 tabular-nums mt-0.5 truncate">Direct $2,785 + OH $418</div>
+        </div>
+
+        <!-- Actual Net Profit -->
+        <div id="profit-card" class="audit-card min-w-0 bg-[#0B1120] border border-slate-800/90 rounded-xl p-2.5 transition-colors">
+          <div class="text-[11px] text-slate-400 font-medium truncate">Actual Net Profit</div>
+          <div class="flex flex-wrap items-baseline gap-x-1.5 mt-0.5">
+            <span id="out-profit-dollar" class="text-lg font-extrabold tabular-nums text-amber-400">$597</span>
+            <span id="out-profit-pct" class="text-xs font-bold tabular-nums text-amber-400">(15.7%)</span>
+          </div>
+          <div class="text-[10px] text-slate-500 mt-0.5 truncate">Red &lt;15% · Amb 15–22% · Grn ≥23%</div>
+        </div>
+
+        <!-- Required Customer Quote -->
+        <div class="audit-card min-w-0 bg-[#0B1120] border border-slate-800/90 rounded-xl p-2.5 transition-colors">
+          <div class="text-[11px] text-slate-400 font-medium truncate">Required Quote</div>
+          <div id="out-req-quote" class="text-lg font-extrabold text-[#22C55E] tabular-nums mt-0.5 truncate">$4,270</div>
+          <div id="out-req-sub" class="text-[10px] text-slate-500 tabular-nums mt-0.5 truncate">For 25.0% net margin</div>
+        </div>
+
+        <!-- Profit Left on Table -->
+        <div id="table-card" class="audit-card min-w-0 bg-[#0B1120] border border-[#EF4444]/40 rounded-xl p-2.5 transition-colors">
+          <div id="out-table-label" class="text-[11px] text-[#EF4444] font-semibold truncate">Profit Left on Table</div>
+          <div id="out-left-table" class="text-lg font-extrabold text-[#EF4444] tabular-nums mt-0.5 truncate">-$470</div>
+          <div id="out-table-sub" class="text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">Underquoted vs. target</div>
+        </div>
+      </div>
+
+      <!-- Markup vs. Margin Warning Box -->
+      <div class="audit-card bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5 space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            <span class="text-[11px] font-bold uppercase tracking-wide text-amber-300">Markup ≠ Margin Warning</span>
+          </div>
+          <span class="text-[11px] font-bold tabular-nums text-slate-200">
+            Markup: <span id="out-live-markup" class="text-amber-300">18.6%</span> → Margin: <span id="out-live-margin" class="text-amber-300">15.7%</span>
+          </span>
+        </div>
+        <p class="text-[11px] leading-snug text-slate-300">
+          <strong class="text-white">Proof:</strong> A <span class="text-amber-300 font-semibold">25% markup</span> on <span class="whitespace-nowrap"><span class="curr-sym">$</span>100</span> cost = <span class="whitespace-nowrap"><span class="curr-sym">$</span>125</span> quote, yielding only <span class="text-[#EF4444] font-bold">20.0% gross margin</span> (<span class="whitespace-nowrap"><span class="curr-sym">$</span>25</span> ÷ <span class="whitespace-nowrap"><span class="curr-sym">$</span>125</span>). To pocket a true 25% margin, divide cost by <code class="text-slate-200 font-semibold">0.75</code> (a 33.3% markup).
+        </p>
+      </div>
+
+      <!-- Compact Copy Audit Summary Button -->
+      <button type="button" id="btn-copy-summary"
+        class="w-full py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/90 hover:border-slate-600 active:scale-[0.99] transition-all flex items-center justify-center gap-2 text-xs font-bold text-slate-200">
+        <svg id="copy-icon" class="w-3.5 h-3.5 text-slate-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+        </svg>
+        <span id="copy-btn-text">Copy Audit Summary</span>
+      </button>
+    </section>
+
+    <!-- Inputs Card -->
+    <section aria-label="Job Cost Inputs" class="bg-[#111827] border border-slate-800 rounded-2xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Job Figures</h2>
+        <span class="text-[11px] text-slate-500">All fields update live</span>
+      </div>
+
+      <!-- Customer Quote -->
+      <div>
+        <label for="in-quote" class="block text-xs font-semibold text-slate-200 mb-1">Customer Quote</label>
+        <div class="relative">
+          <span class="curr-sym absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">$</span>
+          <input id="in-quote" type="number" inputmode="decimal" min="0" step="any" onfocus="this.select()"
+            class="calc-input w-full bg-[#0B1120] border border-slate-700 focus:border-[#22C55E] focus:outline-none rounded-xl pl-7 pr-3 py-2 text-base font-extrabold text-white tabular-nums" />
+        </div>
+      </div>
+
+      <!-- 2-Column Grid for Remaining Inputs -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="min-w-0">
+          <label for="in-materials" class="block text-[11px] font-medium text-slate-400 mb-1 truncate">Materials</label>
+          <div class="relative">
+            <span class="curr-sym absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">$</span>
+            <input id="in-materials" type="number" inputmode="decimal" min="0" step="any" onfocus="this.select()"
+              class="calc-input w-full bg-[#0B1120] border border-slate-700/90 focus:border-[#22C55E] focus:outline-none rounded-xl pl-6 pr-2.5 py-2 text-sm font-bold text-white tabular-nums" />
+          </div>
+        </div>
+
+        <div class="min-w-0">
+          <label for="in-waste" class="block text-[11px] font-medium text-slate-400 mb-1 truncate">Waste %</label>
+          <div class="relative">
+            <input id="in-waste" type="number" inputmode="decimal" min="0" step="any" onfocus="this.select()"
+              class="calc-input w-full bg-[#0B1120] border border-slate-700/90 focus:border-[#22C55E] focus:outline-none rounded-xl pl-3 pr-7 py-2 text-sm font-bold text-white tabular-nums" />
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">%</span>
+          </div>
+        </div>
+
+        <div class="min-w-0">
+          <label for="in-hours" class="block text-[11px] font-medium text-slate-400 mb-1 truncate">Total Labor Hours</label>
+          <div class="relative">
+            <input id="in-hours" type="number" inputmode="decimal" min="0" step="any" onfocus="this.select()"
+              class="calc-input w-full bg-[#0B1120] border border-slate-700/90 focus:border-[#22C55E] focus:outline-none rounded-xl pl-3 pr-9 py-2 text-sm font-bold text-white tabular-nums" />
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">hrs</span>
+          </div>
+        </div>
+
+        <div class="min-w-0">
+          <label for="in-rate" class="block text-[11px] font-medium text-slate-400 mb-1 truncate">Hourly Labor Rate</label>
+          <div class="relative">
+            <span class="curr-sym absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">$</span>
+            <input id="in-rate" type="number" inputmode="decimal" min="0" step="any" onfocus="this.select()"
+              class="calc-input w-full bg-[#0B1120] border border-slate-700/90 focus:border-[#22C55E] focus:outline-none rounded-xl pl-6 pr-8 py-2 text-sm font-bold text-white tabular-nums" />
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500">/hr</span>
+          </div>
+        </div>
+
+        <div class="min-w-0">
+          <label for="in-equip" class="block text-[11px] font-medium text-slate-400 mb-1 truncate">Equip / Subs</label>
+          <div class="relative">
+            <span class="curr-sym absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">$</span>
+            <input id="in-equip" type="number" inputmode="decimal" min="0" step="any" onfocus="this.select()"
+              class="calc-input w-full bg-[#0B1120] border border-slate-700/90 focus:border-[#22C55E] focus:outline-none rounded-xl pl-6 pr-2.5 py-2 text-sm font-bold text-white tabular-nums" />
+          </div>
+        </div>
+
+        <div class="min-w-0">
+          <label for="in-overhead" class="block text-[11px] font-medium text-slate-400 mb-1 truncate">Overhead Allocation %</label>
+          <div class="relative">
+            <input id="in-overhead" type="number" inputmode="decimal" min="0" step="any" onfocus="this.select()"
+              class="calc-input w-full bg-[#0B1120] border border-slate-700/90 focus:border-[#22C55E] focus:outline-none rounded-xl pl-3 pr-7 py-2 text-sm font-bold text-white tabular-nums" />
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Target Net Margin % -->
+      <div>
+        <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
+          <label for="in-target-margin" class="text-xs font-semibold text-slate-200">Target Net Margin %</label>
+          <span class="text-[11px] text-slate-400">True Cost ÷ (1 − Margin)</span>
+        </div>
+        <div class="relative">
+          <input id="in-target-margin" type="number" inputmode="decimal" min="0" max="95" step="any" onfocus="this.select()"
+            class="calc-input w-full bg-[#0B1120] border border-slate-700 focus:border-[#22C55E] focus:outline-none rounded-xl pl-3 pr-8 py-2 text-sm font-extrabold text-[#22C55E] tabular-nums" />
+          <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#22C55E]">%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- On-Page Trust Bridge Footer -->
+    <footer class="bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-3.5">
+      <!-- Free Lead Magnet CTA -->
+      <a href="[PAYHIP_FREE_PDF_URL]" target="_blank" rel="noopener noreferrer"
+        class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-[#0B1120] border border-slate-700 hover:border-slate-500 text-xs font-bold text-slate-100 transition-colors text-center">
+        <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        Save Free 1-Page Markup vs. Margin PDF
+      </a>
+
+      <!-- Visual Breakdown Box of $14 Survival Sheet -->
+      <div class="bg-[#0B1120] border border-slate-800 rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-white">Inside the $14 Survival Sheet</div>
+            <div class="text-[11px] text-slate-400">Exact spreadsheet tabs included:</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-[#22C55E]/15 border border-[#22C55E]/30 text-[10px] font-bold text-[#22C55E] shrink-0">
+            4 TABS
+          </span>
+        </div>
+
+        <ul class="space-y-1.5 text-xs">
+          <li class="flex items-start gap-2">
+            <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-[#22C55E] shrink-0">TAB 1</span>
+            <span class="text-slate-300"><strong class="text-white">Job Cost &amp; Quote Audit</strong> — Instant true cost, profit % &amp; leak detector</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-[#22C55E] shrink-0">TAB 2</span>
+            <span class="text-slate-300"><strong class="text-white">Hourly Rate &amp; Overhead Finder</strong> — Reveals your real shop cost/hr</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-[#22C55E] shrink-0">TAB 3</span>
+            <span class="text-slate-300"><strong class="text-white">Material Waste &amp; Sub Tracker</strong> — Locks in allowance &amp; change orders</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-[#22C55E] shrink-0">TAB 4</span>
+            <span class="text-slate-300"><strong class="text-white">Margin Multiplier Cheat Sheet</strong> — Fast lookup from 15% to 50% margin</span>
+          </li>
+        </ul>
+
+        <div class="flex items-center gap-2 pt-1.5 border-t border-slate-800/80">
+          <svg class="w-4 h-4 text-[#22C55E] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+          </svg>
+          <span class="text-[11px] font-semibold text-slate-300">Backed by a <span class="text-white">100% Money-Back Guarantee</span> — zero risk.</span>
+        </div>
+      </div>
+
+      <!-- Primary Emerald CTA -->
+      <a href="[PAYHIP_14_SHEET_URL]" target="_blank" rel="noopener noreferrer"
+        class="block w-full py-3 px-4 rounded-xl bg-[#22C55E] hover:bg-[#1ea850] active:scale-[0.99] transition-all text-slate-950 font-extrabold text-sm text-center shadow-lg shadow-[#22C55E]/20">
+        Get Survival Sheet ($14) or Complete Quote Vault ($35) -&gt;
+      </a>
+
+      <!-- Disclaimer -->
+      <p class="text-[11px] text-center text-slate-500 pt-1">
+        Estimating aid only. Verify local costs and taxes independently.
+      </p>
+    </footer>
+
+  </main>
+
+  <script>
+    (function () {
+      const PRESETS = {
+        painting: {
+          label: 'Painting',
+          quote: 3800,
+          materials: 650,
+          waste: 10,
+          hours: 42,
+          rate: 45,
+          equip: 180,
+          overhead: 15,
+          targetMargin: 25
+        },
+        landscaping: {
+          label: 'Landscaping',
+          quote: 2600,
+          materials: 850,
+          waste: 12,
+          hours: 24,
+          rate: 40,
+          equip: 250,
+          overhead: 18,
+          targetMargin: 25
+        },
+        paving: {
+          label: 'Paving/Concrete',
+          quote: 6500,
+          materials: 2100,
+          waste: 8,
+          hours: 36,
+          rate: 55,
+          equip: 650,
+          overhead: 15,
+          targetMargin: 25
+        },
+        handyman: {
+          label: 'Handyman',
+          quote: 580,
+          materials: 95,
+          waste: 10,
+          hours: 4.5,
+          rate: 65,
+          equip: 0,
+          overhead: 15,
+          targetMargin: 28
+        },
+        detailing: {
+          label: 'Auto Detailing',
+          quote: 1250,
+          materials: 180,
+          waste: 5,
+          hours: 9,
+          rate: 50,
+          equip: 40,
+          overhead: 15,
+          targetMargin: 30
+        }
+      };
+
+      const PRESET_ALIASES = {
+        'painting': 'painting',
+        'landscaping': 'landscaping',
+        'paving': 'paving',
+        'concrete': 'paving',
+        'paving/concrete': 'paving',
+        'paving-concrete': 'paving',
+        'handyman': 'handyman',
+        'detailing': 'detailing',
+        'auto-detailing': 'detailing',
+        'autodetailing': 'detailing'
+      };
+
+      let currency = '$';
+      let copyTimer = null;
+      let latestSummary = '';
+
+      const els = {
+        quote: document.getElementById('in-quote'),
+        materials: document.getElementById('in-materials'),
+        waste: document.getElementById('in-waste'),
+        hours: document.getElementById('in-hours'),
+        rate: document.getElementById('in-rate'),
+        equip: document.getElementById('in-equip'),
+        overhead: document.getElementById('in-overhead'),
+        targetMargin: document.getElementById('in-target-margin'),
+
+        outTrueCost: document.getElementById('out-true-cost'),
+        outCostSplit: document.getElementById('out-cost-split'),
+        outProfitDollar: document.getElementById('out-profit-dollar'),
+        outProfitPct: document.getElementById('out-profit-pct'),
+        outReqQuote: document.getElementById('out-req-quote'),
+        outReqSub: document.getElementById('out-req-sub'),
+        outLeftTable: document.getElementById('out-left-table'),
+        outTableLabel: document.getElementById('out-table-label'),
+        outTableSub: document.getElementById('out-table-sub'),
+        outLiveMarkup: document.getElementById('out-live-markup'),
+        outLiveMargin: document.getElementById('out-live-margin'),
+
+        auditBadge: document.getElementById('audit-badge'),
+        profitCard: document.getElementById('profit-card'),
+        tableCard: document.getElementById('table-card'),
+        activePresetLabel: document.getElementById('active-preset-label'),
+        btnClear: document.getElementById('btn-clear'),
+        btnCopy: document.getElementById('btn-copy-summary'),
+        copyIcon: document.getElementById('copy-icon'),
+        copyBtnText: document.getElementById('copy-btn-text')
+      };
+
+      const auditCards = document.querySelectorAll('.audit-card');
+
+      function flashAuditCards() {
+        auditCards.forEach((card) => {
+          card.classList.remove('audit-flash');
+          void card.offsetWidth;
+          card.classList.add('audit-flash');
+        });
+      }
+
+      function num(input) {
+        const val = parseFloat(input.value);
+        return Number.isFinite(val) && val >= 0 ? val : 0;
+      }
+
+      function fmtMoney(amount, decimals = 0) {
+        const factor = Math.pow(10, decimals);
+        const rounded = Math.round(amount * factor) / factor;
+        const safeVal = Math.abs(rounded) === 0 ? 0 : rounded;
+        const sign = safeVal < 0 ? '-' : '';
+        const abs = Math.abs(safeVal);
+        return sign + currency + abs.toLocaleString('en-US', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      }
+
+      function setPresetButtonStyles(activeKey) {
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          const isMatch = btn.dataset.preset === activeKey;
+          btn.classList.toggle('bg-slate-800', isMatch);
+          btn.classList.toggle('border-[#22C55E]/70', isMatch);
+          btn.classList.toggle('text-white', isMatch);
+          btn.classList.toggle('bg-[#111827]', !isMatch);
+          btn.classList.toggle('border-slate-800', !isMatch);
+          btn.classList.toggle('text-slate-300', !isMatch);
+        });
+      }
+
+      function calculate() {
+        const quote = num(els.quote);
+        const materials = num(els.materials);
+        const wastePct = num(els.waste);
+        const hours = num(els.hours);
+        const rate = num(els.rate);
+        const equip = num(els.equip);
+        const overheadPct = num(els.overhead);
+        const targetMarginRaw = num(els.targetMargin);
+        const targetMarginPct = Math.min(targetMarginRaw, 95);
+        const targetMarginDec = targetMarginPct / 100;
+
+        // Universal job-costing math
+        const materialsWithWaste = materials * (1 + wastePct / 100);
+        const laborCost = hours * rate;
+        const directCost = materialsWithWaste + laborCost + equip;
+        const overheadCost = directCost * (overheadPct / 100);
+        const trueCost = directCost + overheadCost;
+
+        const actualProfitDollar = quote - trueCost;
+        const actualMarginPct = quote > 0 ? (actualProfitDollar / quote) * 100 : (trueCost > 0 ? -100 : 0);
+        const liveMarkupPct = trueCost > 0 ? ((quote - trueCost) / trueCost) * 100 : 0;
+
+        const requiredQuote = targetMarginDec < 1 ? trueCost / (1 - targetMarginDec) : trueCost;
+        const profitGap = requiredQuote - quote;
+
+        // Render Cost
+        els.outTrueCost.textContent = fmtMoney(trueCost);
+        els.outCostSplit.textContent = `Direct ${fmtMoney(directCost)} + OH ${fmtMoney(overheadCost)}`;
+
+        // Render Actual Net Profit & Status Thresholds: RED <15%, AMBER 15–22%, EMERALD >=23%
+        els.outProfitDollar.textContent = fmtMoney(actualProfitDollar);
+        els.outProfitPct.textContent = `(${actualMarginPct.toFixed(1)}%)`;
+
+        els.outProfitDollar.classList.remove('text-[#EF4444]', 'text-amber-400', 'text-[#22C55E]');
+        els.outProfitPct.classList.remove('text-[#EF4444]', 'text-amber-400', 'text-[#22C55E]');
+        els.profitCard.classList.remove('border-[#EF4444]/40', 'border-amber-500/40', 'border-[#22C55E]/40', 'border-slate-800/90');
+        els.auditBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide tabular-nums border shrink-0';
+
+        if (quote === 0 && trueCost === 0) {
+          els.outProfitDollar.classList.add('text-[#EF4444]');
+          els.outProfitPct.classList.add('text-[#EF4444]');
+          els.profitCard.classList.add('border-slate-800/90');
+          els.auditBadge.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-700');
+          els.auditBadge.textContent = 'Ready';
+        } else if (actualMarginPct < 15) {
+          els.outProfitDollar.classList.add('text-[#EF4444]');
+          els.outProfitPct.classList.add('text-[#EF4444]');
+          els.profitCard.classList.add('border-[#EF4444]/40');
+          els.auditBadge.classList.add('bg-[#EF4444]/15', 'text-[#EF4444]', 'border-[#EF4444]/40');
+          els.auditBadge.textContent = actualProfitDollar < 0 ? 'Losing Money' : 'Margin Leak';
+        } else if (actualMarginPct < 23) {
+          els.outProfitDollar.classList.add('text-amber-400');
+          els.outProfitPct.classList.add('text-amber-400');
+          els.profitCard.classList.add('border-amber-500/40');
+          els.auditBadge.classList.add('bg-amber-500/15', 'text-amber-400', 'border-amber-500/40');
+          els.auditBadge.textContent = 'Thin Margin';
+        } else {
+          els.outProfitDollar.classList.add('text-[#22C55E]');
+          els.outProfitPct.classList.add('text-[#22C55E]');
+          els.profitCard.classList.add('border-[#22C55E]/40');
+          els.auditBadge.classList.add('bg-[#22C55E]/15', 'text-[#22C55E]', 'border-[#22C55E]/40');
+          els.auditBadge.textContent = 'Healthy Profit';
+        }
+
+        // Render Required Quote
+        els.outReqQuote.textContent = fmtMoney(requiredQuote);
+        els.outReqSub.textContent = `For ${targetMarginPct.toFixed(1)}% net margin`;
+
+        // Render Profit Left on Table
+        els.tableCard.classList.remove('border-[#EF4444]/40', 'border-[#22C55E]/40', 'border-slate-800/90');
+        els.outTableLabel.classList.remove('text-[#EF4444]', 'text-[#22C55E]', 'text-slate-400');
+        els.outLeftTable.classList.remove('text-[#EF4444]', 'text-[#22C55E]', 'text-slate-300');
+
+        if (quote === 0 && trueCost === 0) {
+          els.tableCard.classList.add('border-slate-800/90');
+          els.outTableLabel.classList.add('text-slate-400');
+          els.outLeftTable.classList.add('text-slate-300');
+          els.outTableLabel.textContent = 'Profit Left on Table';
+          els.outLeftTable.textContent = fmtMoney(0);
+          els.outTableSub.textContent = 'Enter job figures';
+        } else if (profitGap > 0.5) {
+          els.tableCard.classList.add('border-[#EF4444]/40');
+          els.outTableLabel.classList.add('text-[#EF4444]');
+          els.outLeftTable.classList.add('text-[#EF4444]');
+          els.outTableLabel.textContent = 'Profit Left on Table';
+          els.outLeftTable.textContent = '-' + fmtMoney(profitGap);
+          els.outTableSub.textContent = 'Underquoted vs. target';
+        } else {
+          const surplus = Math.abs(profitGap);
+          els.tableCard.classList.add('border-[#22C55E]/40');
+          els.outTableLabel.classList.add('text-[#22C55E]');
+          els.outLeftTable.classList.add('text-[#22C55E]');
+          els.outTableLabel.textContent = 'Target Cushion';
+          els.outLeftTable.textContent = '+' + fmtMoney(surplus);
+          els.outTableSub.textContent = surplus < 0.5 ? 'Matches target margin' : 'Beats target margin';
+        }
+
+        // Render Live Markup vs Margin comparison
+        els.outLiveMarkup.textContent = `${liveMarkupPct.toFixed(1)}%`;
+        els.outLiveMargin.textContent = `${actualMarginPct.toFixed(1)}%`;
+
+        // Update formatted summary for clipboard copy
+        const targetLabel = targetMarginPct % 1 === 0 ? targetMarginPct.toFixed(0) : targetMarginPct.toFixed(1);
+        latestSummary = `MarginBench Job Audit | True Cost: ${fmtMoney(trueCost)} | Current Quote: ${fmtMoney(quote)} (${actualMarginPct.toFixed(1)}% Margin) | Required Quote (${targetLabel}%): ${fmtMoney(requiredQuote)}`;
+      }
+
+      function applyPreset(key, shouldFlash = true) {
+        const p = PRESETS[key];
+        if (!p) return;
+
+        els.quote.value = p.quote;
+        els.materials.value = p.materials;
+        els.waste.value = p.waste;
+        els.hours.value = p.hours;
+        els.rate.value = p.rate;
+        els.equip.value = p.equip;
+        els.overhead.value = p.overhead;
+        els.targetMargin.value = p.targetMargin;
+        els.activePresetLabel.textContent = p.label;
+
+        setPresetButtonStyles(key);
+        calculate();
+        if (shouldFlash) flashAuditCards();
+      }
+
+      function clearAllInputs() {
+        els.quote.value = 0;
+        els.materials.value = 0;
+        els.waste.value = 0;
+        els.hours.value = 0;
+        els.rate.value = 0;
+        els.equip.value = 0;
+        els.overhead.value = 0;
+        els.targetMargin.value = 0;
+        els.activePresetLabel.textContent = 'Cleared';
+
+        setPresetButtonStyles(null);
+        calculate();
+        flashAuditCards();
+      }
+
+      function setCurrency(symbol) {
+        currency = symbol;
+        document.querySelectorAll('.curr-sym').forEach((el) => {
+          el.textContent = currency;
+        });
+        document.querySelectorAll('.curr-btn').forEach((btn) => {
+          const isMatch = btn.dataset.currency === symbol;
+          btn.classList.toggle('bg-[#22C55E]', isMatch);
+          btn.classList.toggle('text-slate-950', isMatch);
+          btn.classList.toggle('text-slate-400', !isMatch);
+        });
+        calculate();
+        flashAuditCards();
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+        } catch (err) {}
+        document.body.removeChild(ta);
+      }
+
+      function handleCopySummary() {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(latestSummary).catch(() => fallbackCopy(latestSummary));
+        } else {
+          fallbackCopy(latestSummary);
+        }
+
+        if (copyTimer) clearTimeout(copyTimer);
+
+        els.copyIcon.classList.add('hidden');
+        els.copyBtnText.textContent = '✓ Copied to Clipboard';
+        els.btnCopy.classList.remove('text-slate-200', 'border-slate-700/90');
+        els.btnCopy.classList.add('text-[#22C55E]', 'border-[#22C55E]/50');
+
+        copyTimer = setTimeout(() => {
+          els.copyIcon.classList.remove('hidden');
+          els.copyBtnText.textContent = 'Copy Audit Summary';
+          els.btnCopy.classList.remove('text-[#22C55E]', 'border-[#22C55E]/50');
+          els.btnCopy.classList.add('text-slate-200', 'border-slate-700/90');
+        }, 2000);
+      }
+
+      document.querySelectorAll('.calc-input').forEach((input) => {
+        input.addEventListener('input', () => {
+          els.activePresetLabel.textContent = 'Custom';
+          setPresetButtonStyles(null);
+          calculate();
+        });
+        input.addEventListener('mouseup', (e) => {
+          e.preventDefault();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applyPreset(btn.dataset.preset, true));
+      });
+
+      els.btnClear.addEventListener('click', clearAllInputs);
+      els.btnCopy.addEventListener('click', handleCopySummary);
+
+      document.querySelectorAll('.curr-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setCurrency(btn.dataset.currency));
+      });
+
+      // Read URL ?preset= parameter on load
+      const params = new URLSearchParams(window.location.search);
+      const requestedPreset = (params.get('preset') || '').toLowerCase().trim();
+      const initialPreset = PRESET_ALIASES[requestedPreset] || 'painting';
+
+      applyPreset(initialPreset, false);
+    })();
+  </script>
+</body>
+</html>
